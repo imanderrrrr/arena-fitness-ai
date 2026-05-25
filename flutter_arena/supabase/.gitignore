@@ -1,0 +1,7 @@
+# Supabase CLI working files — local link state, downloaded CLI helpers, etc.
+.temp/
+.branches/
+
+# Local secrets para `dev-llm-backend.sh` (Spoonacular API key, etc).
+functions/.env.local
+functions/.env.*.local

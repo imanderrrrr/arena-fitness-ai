@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>arena · prototipo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="src/tokens.css" />
+  <style>
+    /* host page — center the device frame */
+    html, body {
+      height: 100%;
+      background:
+        radial-gradient(circle at 50% 20%, rgba(224,86,31,0.06), transparent 60%),
+        #15110e;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow: hidden;
+    }
+    #root {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .frame-wrap {
+      position: relative;
+      transform-origin: center center;
+    }
+    @media (max-height: 920px) {
+      .frame-wrap {
+        transform: scale(calc(min(1, (100vh - 80px) / 874)));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+  <script type="text/babel" src="src/ios-frame.jsx"></script>
+  <script type="text/babel" src="src/tweaks-panel.jsx"></script>
+  <script type="text/babel" src="src/icons.jsx"></script>
+  <script type="text/babel" src="src/components.jsx"></script>
+  <script type="text/babel" src="src/screens-onboarding.jsx"></script>
+  <script type="text/babel" src="src/screens-tabs.jsx"></script>
+  <script type="text/babel" src="src/screens-workout.jsx"></script>
+  <script type="text/babel" src="src/screens-nutrition.jsx"></script>
+  <script type="text/babel" src="src/screens-extra.jsx"></script>
+  <script type="text/babel" src="src/app.jsx"></script>
+
+  <script type="text/babel" data-presets="env,react">
+    const Boot = () => {
+      // Render the App inside the iOS device frame.
+      return (
+        <div className="frame-wrap">
+          <IOSDevice width={402} height={874}>
+            <App />
+          </IOSDevice>
+        </div>
+      );
+    };
+    ReactDOM.createRoot(document.getElementById('root')).render(<Boot />);
+  </script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+name: flutter_arena
+description: Arena — coach fitness con IA
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.10.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.6
+
+  # State management
+  flutter_riverpod: ^2.5.1
+
+  # Navigation
+  go_router: ^14.6.2
+
+  # Backend
+  supabase_flutter: ^2.8.0
+  google_sign_in: ^6.2.2
+  http: ^1.2.0
+  graphql_flutter: ^5.1.2
+
+  # Iconos del diseño (Lucide set) + tipografía
+  lucide_icons: ^0.257.0
+  google_fonts: ^6.2.1
+
+  # Para el logo multicolor de Google (no está en Lucide)
+  flutter_svg: ^2.0.10
+
+  # Abrir URLs externas (YouTube en pantalla de técnica)
+  url_launcher: ^6.3.1
+
+dev_dependencies:
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icons/

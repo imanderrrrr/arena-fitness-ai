@@ -1,0 +1,7 @@
+{
+  "imports": {
+    "@supabase/supabase-js": "jsr:@supabase/supabase-js@2",
+    "graphql": "npm:graphql@16.9.0",
+    "graphql-yoga": "npm:graphql-yoga@5.10.4"
+  }
+}

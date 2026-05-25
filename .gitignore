@@ -1,0 +1,91 @@
+# ─── macOS ────────────────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+
+# ─── Editores ─────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.iml
+*.swp
+*.swo
+*~
+
+# ─── Claude / Cursor / asistentes ─────────────────────────────────
+.claude/
+
+# ─── Secretos ─ NUNCA en repo público ─────────────────────────────
+**/.env
+**/.env.local
+**/.env.*.local
+**/.env.production
+**/.env.development
+!**/.env.example
+**/*.key
+**/*.pem
+**/credentials.json
+**/service_account.json
+
+# ─── Flutter / Dart ───────────────────────────────────────────────
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/.pub-cache/
+**/.pub/
+**/build/
+**/.metadata
+**/pubspec.lock.bak
+
+# ─── iOS ──────────────────────────────────────────────────────────
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/app.flx
+**/ios/Flutter/app.zip
+**/ios/Flutter/flutter_assets/
+**/ios/ServiceDefinitions.json
+**/ios/Runner/GeneratedPluginRegistrant.*
+**/ios/Runner.xcworkspace/xcuserdata/
+**/ios/Runner.xcodeproj/xcuserdata/
+**/ios/Runner.xcodeproj/project.xcworkspace/xcuserdata/
+**/DerivedData/
+*.xcuserdatad/
+
+# ─── Android ──────────────────────────────────────────────────────
+**/android/.gradle/
+**/android/captures/
+**/android/gradlew
+**/android/gradlew.bat
+**/android/local.properties
+**/android/**/GeneratedPluginRegistrant.java
+**/android/key.properties
+**/android/app/debug
+**/android/app/profile
+**/android/app/release
+*.jks
+*.keystore
+
+# ─── Supabase ─────────────────────────────────────────────────────
+**/supabase/.temp/
+**/supabase/.branches/
+# El .env.local del Edge Function tiene SERVICE_ROLE_KEY y SPOONACULAR_API_KEY.
+# NO debe subirse. Usá .env.example como plantilla.
+**/supabase/functions/.env.local
+**/supabase/functions/.env.*.local
+
+# ─── Node (por si alguna herramienta lo genera) ───────────────────
+**/node_modules/
+**/npm-debug.log*
+**/yarn-debug.log*
+**/yarn-error.log*
+
+# ─── Logs / temporales ────────────────────────────────────────────
+*.log
+*.tmp
+*.bak
+*.orig
