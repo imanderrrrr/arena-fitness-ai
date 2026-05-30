@@ -34,6 +34,9 @@ dependencies:
   # Abrir URLs externas (YouTube en pantalla de técnica)
   url_launcher: ^6.3.1
 
+  # Cámara / galería para el análisis de comida por foto
+  image_picker: ^1.1.2
+
 dev_dependencies:
   flutter_lints: ^3.0.0
 

@@ -745,6 +745,64 @@ const COACH_TIP_SCHEMA = {
   required: ["coach_tip"],
 };
 
+// ─── Análisis de comida por foto (Gemini Vision) ───────────────────
+// Schema que el modelo multimodal debe respetar. Macros = TOTALES de la
+// porción visible (no por 100 g). `confidence` y `is_food` dejan que el
+// cliente maneje fotos ambiguas o que no son comida.
+const MEAL_ANALYSIS_SCHEMA = {
+  type: "object",
+  properties: {
+    is_food: { type: "boolean" },
+    dish_name: { type: "string" },
+    portion_description: { type: "string" },
+    confidence: { type: "string", enum: ["alta", "media", "baja"] },
+    calories: { type: "integer" },
+    protein_g: { type: "integer" },
+    carbs_g: { type: "integer" },
+    fats_g: { type: "integer" },
+    components: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          quantity: { type: "string" },
+          calories: { type: "integer" },
+        },
+        required: ["name", "quantity", "calories"],
+      },
+    },
+  },
+  required: [
+    "is_food",
+    "dish_name",
+    "portion_description",
+    "confidence",
+    "calories",
+    "protein_g",
+    "carbs_g",
+    "fats_g",
+    "components",
+  ],
+};
+
+function buildMealPhotoPrompt(): string {
+  return `Sos un nutricionista argentino experto en estimar valores nutricionales a partir de una foto de comida.
+
+Analizá la foto y devolvé tu mejor estimación de lo que hay en el plato.
+
+REGLAS:
+1. Identificá el plato con un nombre corto en español rioplatense (ej: "Milanesa con puré", "Bowl de pollo y arroz", "Ensalada César con pollo").
+2. Estimá la porción VISIBLE de forma realista (ej: "1 plato · ~350 g", "1 taza · ~200 g", "2 unidades").
+3. Estimá calorías y macros (proteínas, carbohidratos y grasas en gramos) TOTALES de la porción que se ve — NO por 100 g.
+4. Desglosá los componentes principales del plato. Cada uno con su cantidad estimada y sus calorías aproximadas. Máximo 6 componentes.
+5. confidence: "alta" si la comida es clara y reconocible; "media" si hay dudas de porción o ingredientes; "baja" si la foto es borrosa, ambigua o la comida está parcialmente tapada.
+6. Si en la foto NO hay comida (una persona, un objeto, un paisaje, una pantalla, etc.), poné is_food=false, dish_name describiendo brevemente qué ves, todos los macros en 0 y components vacío.
+7. Sé honesto con la incertidumbre: mejor una estimación razonable y redondeada que un número con falsa precisión.
+
+Devolvé SOLO el JSON con los campos del schema. Nada de markdown ni texto fuera del JSON.`;
+}
+
 // ─── Tip diario del coach (LLM corto, contextualizado por día) ──
 async function generateDailyCoachTip(
   profile: Record<string, unknown>,
@@ -3721,6 +3779,110 @@ export const resolvers = {
       return true;
     },
 
+    // ─── Análisis de comida por foto (Gemini Vision) ────────────
+    // Recibe la imagen en base64, la manda al modelo multimodal y devuelve la
+    // estimación. NO persiste la foto ni el resultado: el cliente la revisa y
+    // luego registra con logCustomMeal. Toda la "decisión" (qué comida, qué
+    // macros) la toma el backend; el cliente solo transporta la foto.
+    analyzeMealPhoto: async (
+      _root: unknown,
+      args: { imageBase64: string; mimeType?: string | null },
+      ctx: GraphQLContext,
+    ) => {
+      requireUser(ctx);
+
+      // Acepta tanto base64 crudo como un data URI completo (defensa).
+      const base64 = stripDataUri((args.imageBase64 ?? "").trim());
+      if (base64.length === 0) {
+        throw new GraphQLError("La foto está vacía.", {
+          extensions: { code: "BAD_INPUT" },
+        });
+      }
+      // Tope de tamaño: ~10 MB de base64 (~7.5 MB binarios). El cliente ya
+      // comprime, así que esto es solo un guardarraíl de costo/abuso.
+      if (base64.length > 10_000_000) {
+        throw new GraphQLError(
+          "La foto es demasiado grande. Probá con una más liviana.",
+          { extensions: { code: "IMAGE_TOO_LARGE" } },
+        );
+      }
+      const mimeType = normalizeImageMime(args.mimeType);
+
+      let result: Record<string, unknown>;
+      try {
+        result = await callLLM({
+          prompt: buildMealPhotoPrompt(),
+          schema: MEAL_ANALYSIS_SCHEMA,
+          images: [{ mimeType, base64 }],
+          temperature: 0.2,
+          taskName: "meal_photo_analysis",
+        });
+      } catch (e) {
+        console.error("[analyzeMealPhoto] LLM failed:", (e as Error).message);
+        throw new GraphQLError(
+          "No pude analizar la foto. Probá de nuevo o cargá la comida a mano.",
+          { extensions: { code: "ANALYSIS_FAILED" } },
+        );
+      }
+
+      return mapMealAnalysis(result);
+    },
+
+    // ─── Registro de comida ad-hoc (foto / manual / libre) ──────
+    // Inserta en meal_logs con recipe_id NULL. Reusa la misma tabla que
+    // logMeal — la diferencia es que acá los macros vienen del cliente
+    // (ya revisados por el usuario) en vez de un snapshot del catálogo.
+    logCustomMeal: async (
+      _root: unknown,
+      args: {
+        clientDate: string;
+        name: string;
+        mealName?: string | null;
+        calories: number;
+        proteinG: number;
+        carbsG: number;
+        fatsG: number;
+      },
+      ctx: GraphQLContext,
+    ) => {
+      const user = requireUser(ctx);
+      parseClientDate(args.clientDate);
+
+      const name = (args.name ?? "").trim();
+      if (name.length === 0) {
+        throw new GraphQLError("El nombre de la comida no puede estar vacío.", {
+          extensions: { code: "INVALID_INPUT" },
+        });
+      }
+      const clampInt = (v: number) => Math.max(0, Math.round(Number(v) || 0));
+
+      const { data: inserted, error: insErr } = await ctx.supabase
+        .from("meal_logs")
+        .insert({
+          user_id: user.id,
+          local_date: args.clientDate,
+          recipe_id: null,
+          recipe_name: name,
+          meal_name: args.mealName?.trim() || null,
+          calories: clampInt(args.calories),
+          protein_g: clampInt(args.proteinG),
+          carbs_g: clampInt(args.carbsG),
+          fats_g: clampInt(args.fatsG),
+        })
+        .select(
+          "id, recipe_id, recipe_name, meal_name, calories, protein_g, carbs_g, fats_g, logged_at",
+        )
+        .single();
+      if (insErr || !inserted) {
+        throw new GraphQLError(
+          `No pude registrar la comida: ${insErr?.message ?? "unknown"}`,
+          { extensions: { code: "DB_ERROR" } },
+        );
+      }
+
+      return mapMealLogRow(inserted as MealLogRow);
+    },
+
     // ─── Coach IA chat: enviar / aplicar acción / borrar ────────
     sendCoachMessage: async (
       _root: unknown,
@@ -3933,6 +4095,82 @@ function mapMealLogRow(r: MealLogRow) {
     carbsG: r.carbs_g,
     fatsG: r.fats_g,
     loggedAt: r.logged_at,
+  };
+}
+
+// ─── Helpers para análisis de comida por foto ─────────────────────────
+
+const ALLOWED_IMAGE_MIME = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+]);
+
+/** Quita el prefijo `data:<mime>;base64,` si el cliente lo manda incluido. */
+function stripDataUri(s: string): string {
+  const m = s.match(/^data:[^;]+;base64,(.*)$/s);
+  return m ? m[1] : s;
+}
+
+/** Normaliza el MIME a uno soportado por el modelo; default JPEG. */
+function normalizeImageMime(raw: string | null | undefined): string {
+  const m = (raw ?? "").trim().toLowerCase();
+  return ALLOWED_IMAGE_MIME.has(m) ? m : "image/jpeg";
+}
+
+interface MealAnalysisRaw {
+  is_food?: boolean;
+  dish_name?: string;
+  portion_description?: string;
+  confidence?: string;
+  calories?: number;
+  protein_g?: number;
+  carbs_g?: number;
+  fats_g?: number;
+  components?: Array<{ name?: string; quantity?: string; calories?: number }>;
+}
+
+/**
+ * Mapea la respuesta cruda del LLM al shape de GraphQL `MealAnalysis`,
+ * saneando: clamp a >=0, enum de confianza en UPPER, componentes sin nombre
+ * descartados. Si is_food=false fuerza macros en 0 (coherencia).
+ */
+function mapMealAnalysis(raw: Record<string, unknown>) {
+  const r = raw as MealAnalysisRaw;
+  const isFood = r.is_food === true;
+  const clampInt = (v: unknown) => Math.max(0, Math.round(Number(v) || 0));
+
+  const confRaw = String(r.confidence ?? "media").toLowerCase();
+  const confidence = confRaw === "alta"
+    ? "ALTA"
+    : confRaw === "baja"
+    ? "BAJA"
+    : "MEDIA";
+
+  const dishName = String(r.dish_name ?? "").trim() ||
+    (isFood ? "Comida" : "No reconocí comida");
+
+  const components = (Array.isArray(r.components) ? r.components : [])
+    .map((c) => ({
+      name: String(c?.name ?? "").trim(),
+      quantity: String(c?.quantity ?? "").trim(),
+      calories: clampInt(c?.calories),
+    }))
+    .filter((c) => c.name.length > 0)
+    .slice(0, 6);
+
+  return {
+    isFood,
+    dishName,
+    portionDescription: String(r.portion_description ?? "").trim(),
+    confidence,
+    calories: isFood ? clampInt(r.calories) : 0,
+    proteinG: isFood ? clampInt(r.protein_g) : 0,
+    carbsG: isFood ? clampInt(r.carbs_g) : 0,
+    fatsG: isFood ? clampInt(r.fats_g) : 0,
+    components: isFood ? components : [],
   };
 }
 

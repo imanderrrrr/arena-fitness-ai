@@ -392,6 +392,40 @@ export const typeDefs = /* GraphQL */ `
     logs: [MealLog!]!
   }
 
+  # ─── Análisis de comida por foto (Gemini Vision) ─────────
+  """Confianza del modelo al estimar la comida de una foto."""
+  enum MealAnalysisConfidence { ALTA MEDIA BAJA }
+
+  """Un componente identificado dentro del plato (ej: 'Pechuga de pollo')."""
+  type MealComponent {
+    name: String!
+    """Cantidad estimada como texto libre (ej: '160 g', '1 taza')."""
+    quantity: String!
+    """Calorías aproximadas que aporta este componente a la porción."""
+    calories: Int!
+  }
+
+  """
+  Resultado de analizar una foto de comida con visión. NO se persiste nada:
+  es una estimación efímera que el usuario revisa/corrige antes de registrar
+  vía logCustomMeal. Los macros son TOTALES de la porción visible.
+  """
+  type MealAnalysis {
+    """False si la foto no contiene comida (persona, objeto, paisaje, etc)."""
+    isFood: Boolean!
+    """Nombre corto del plato en español (ej: 'Milanesa con puré')."""
+    dishName: String!
+    """Porción estimada como texto (ej: '1 plato · ~350 g')."""
+    portionDescription: String!
+    confidence: MealAnalysisConfidence!
+    calories: Int!
+    proteinG: Int!
+    carbsG: Int!
+    fatsG: Int!
+    """Desglose de los componentes principales del plato (máx. 6)."""
+    components: [MealComponent!]!
+  }
+
   type Query {
     """The currently authenticated user + their profile."""
     me: Me!
@@ -561,6 +595,35 @@ export const typeDefs = /* GraphQL */ `
 
     """Borra un meal_log por id. Solo el dueño puede borrarlo."""
     removeMealLog(id: ID!): Boolean!
+
+    """
+    Analiza una foto de comida con visión (Gemini) y devuelve una estimación
+    de plato + porción + macros + componentes. NO persiste la imagen ni el
+    resultado: el cliente revisa/corrige y luego registra con logCustomMeal.
+
+    La imagen viaja como base64 (sin prefijo data:). mimeType default
+    'image/jpeg'. El backend rechaza imágenes vacías o demasiado grandes.
+    """
+    analyzeMealPhoto(
+      imageBase64: String!
+      mimeType: String
+    ): MealAnalysis!
+
+    """
+    Registra una comida ad-hoc (sin receta del catálogo): foto analizada,
+    edición manual o carga libre. Inserta en meal_logs con recipe_id NULL y
+    los macros que le pasa el cliente (ya revisados por el usuario).
+    Devuelve el log creado.
+    """
+    logCustomMeal(
+      clientDate: String!
+      name: String!
+      mealName: String
+      calories: Int!
+      proteinG: Int!
+      carbsG: Int!
+      fatsG: Int!
+    ): MealLog!
 
     """
     Envía un mensaje a la Coach IA. El backend persiste el mensaje del usuario,

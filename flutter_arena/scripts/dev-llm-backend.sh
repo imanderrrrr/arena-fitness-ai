@@ -5,10 +5,15 @@
 # Mucho más liviano que `supabase functions serve` porque no requiere arrancar
 # todo el stack local (Docker + Postgres + Studio + etc).
 #
-# El server queda en http://127.0.0.1:8000 — desde Flutter en el simulator,
-# usá:
+# El server queda en http://0.0.0.0:8000 (accesible desde la LAN).
 #
-#   flutter run -d <device> --dart-define=SUPABASE_URL=http://127.0.0.1:8000
+#   • Simulador/emulador en la MISMA máquina:
+#       flutter run -d <device> --dart-define=GRAPHQL_URL=http://127.0.0.1:8000/graphql
+#   • Teléfono FÍSICO en la misma WiFi (reemplazá por la IP de tu compu):
+#       flutter run -d <device> --dart-define=GRAPHQL_URL=http://10.127.71.119:8000/graphql
+#
+# Para el análisis de comida por FOTO el modelo de LM Studio debe tener VISIÓN
+# (ej. qwen2.5-vl-7b-instruct); actualizá LLM_MODEL en .env.local acorde.
 
 set -euo pipefail
 

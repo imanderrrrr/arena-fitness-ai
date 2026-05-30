@@ -758,24 +758,31 @@ class _MealCardShell extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: style.pillBg,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '${meal.name.toUpperCase()} · ${style.time}',
-                    style: ArenaText.eyebrow(color: style.pillFg).copyWith(
-                      fontSize: 9,
-                      letterSpacing: 1.2,
-                      fontWeight: FontWeight.w800,
+                // Flexible + ellipsis: los nombres de comida del plan pueden
+                // ser largos ("MERIENDA: SNACK POST-ENTRENO O MEDIA TARDE").
+                // Sin esto el pill empuja el "~kcal" fuera y desborda el Row.
+                Flexible(
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: style.pillBg,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${meal.name.toUpperCase()} · ${style.time}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ArenaText.eyebrow(color: style.pillFg).copyWith(
+                        fontSize: 9,
+                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   '~${meal.calories} kcal',
                   style: ArenaText.cardTitle(size: 13).copyWith(
@@ -1090,15 +1097,7 @@ class _ActionsSection extends StatelessWidget {
       children: [
         // Botón naranja primario
         GestureDetector(
-          onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Registrar comida: próximamente.'),
-                behavior: SnackBarBehavior.floating,
-                duration: Duration(seconds: 2),
-              ),
-            );
-          },
+          onTap: () => context.push('/nutrition/registrar'),
           child: Container(
             height: 54,
             decoration: BoxDecoration(

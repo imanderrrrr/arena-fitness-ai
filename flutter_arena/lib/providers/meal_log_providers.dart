@@ -70,6 +70,37 @@ class LogMealNotifier extends AsyncNotifier<void> {
     }
   }
 
+  /// Registra una comida ad-hoc (foto analizada / edición manual / carga
+  /// libre). Mismo refresh de estado que [logMeal].
+  Future<void> logCustomMeal({
+    required String clientDate,
+    required String name,
+    String? mealName,
+    required int calories,
+    required int proteinG,
+    required int carbsG,
+    required int fatsG,
+  }) async {
+    state = const AsyncLoading();
+    try {
+      await ref.read(mealLogRepositoryProvider).logCustomMeal(
+            clientDate: clientDate,
+            name: name,
+            mealName: mealName,
+            calories: calories,
+            proteinG: proteinG,
+            carbsG: carbsG,
+            fatsG: fatsG,
+          );
+      ref.invalidate(todayNutritionProvider);
+      ref.invalidate(recipesForRemainingProvider);
+      state = const AsyncData(null);
+    } catch (e, st) {
+      state = AsyncError(e, st);
+      rethrow;
+    }
+  }
+
   Future<void> removeMealLog(String id) async {
     state = const AsyncLoading();
     try {

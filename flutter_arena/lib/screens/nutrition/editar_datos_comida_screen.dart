@@ -1,35 +1,86 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import '../../providers/meal_log_providers.dart';
+import '../../providers/plan_providers.dart' show formatClientDate;
 import '../../theme.dart';
 import '../../widgets/app_button.dart';
 import 'comida_registrada_modal.dart';
+import 'meal_flow_args.dart';
 
-/// Pantalla de corrección manual de la comida detectada por foto.
+/// Pantalla de corrección manual de la comida.
 ///
-/// Permite editar nombre, porción, tipo de comida, macros, componentes,
-/// y opcionalmente contribuir una corrección textual al modelo.
-class EditarDatosComidaScreen extends StatefulWidget {
-  const EditarDatosComidaScreen({super.key});
+/// Arranca desde la estimación de una foto (si vino de ahí) o en blanco
+/// (carga manual). Permite editar nombre, tipo de comida, macros y
+/// componentes, y registra la comida vía `logCustomMeal`.
+class EditarDatosComidaScreen extends ConsumerStatefulWidget {
+  final EditarComidaArgs? args;
+  const EditarDatosComidaScreen({super.key, this.args});
 
   @override
-  State<EditarDatosComidaScreen> createState() => _EditarDatosComidaScreenState();
+  ConsumerState<EditarDatosComidaScreen> createState() =>
+      _EditarDatosComidaScreenState();
 }
 
 enum _MealType { desayuno, almuerzo, cena, snack }
 
-class _EditarDatosComidaScreenState extends State<EditarDatosComidaScreen> {
-  // Local form state — en una iteración futura se conecta al provider de comidas.
-  final _nombreCtrl = TextEditingController(text: 'Pollo con arroz y vegetales');
-  final _componentesCtrl = TextEditingController(text: 'Pollo, arroz, vegetales salteados');
+class _EditarDatosComidaScreenState
+    extends ConsumerState<EditarDatosComidaScreen> {
+  late final TextEditingController _nombreCtrl;
+  late final TextEditingController _componentesCtrl;
   final _correccionCtrl = TextEditingController();
   int _platos = 1;
-  _MealType _tipo = _MealType.almuerzo;
-  int _kcal = 620;
-  int _proteina = 42;
-  int _carbos = 68;
-  int _grasas = 18;
+  late _MealType _tipo;
+  late int _kcal;
+  late int _proteina;
+  late int _carbos;
+  late int _grasas;
   bool _compartir = true;
+  bool _saving = false;
+
+  /// Nombre de referencia del análisis (lo que vino de la foto), para el
+  /// card "RESULTADO ACTUAL". Vacío en carga manual.
+  String _originName = '';
+
+  @override
+  void initState() {
+    super.initState();
+    // Prellenado desde la estimación de la foto, o en blanco si es manual.
+    final a = widget.args?.analysis;
+    _nombreCtrl = TextEditingController(text: a?.dishName ?? '');
+    _componentesCtrl = TextEditingController(
+      text: a == null ? '' : a.components.map((c) => c.name).join(', '),
+    );
+    _tipo = _mealTypeFromName(widget.args?.mealName);
+    _kcal = a?.calories ?? 0;
+    _proteina = a?.proteinG ?? 0;
+    _carbos = a?.carbsG ?? 0;
+    _grasas = a?.fatsG ?? 0;
+    _originName = a?.dishName ?? '';
+  }
+
+  static _MealType _mealTypeFromName(String? name) {
+    switch ((name ?? '').toLowerCase()) {
+      case 'desayuno':
+        return _MealType.desayuno;
+      case 'cena':
+        return _MealType.cena;
+      case 'snack':
+      case 'merienda':
+        return _MealType.snack;
+      default:
+        return _MealType.almuerzo;
+    }
+  }
+
+  /// Nombre del slot para meal_logs (capitalizado, como en el plan).
+  String _mealSlotName(_MealType t) => switch (t) {
+        _MealType.desayuno => 'Desayuno',
+        _MealType.almuerzo => 'Almuerzo',
+        _MealType.cena => 'Cena',
+        _MealType.snack => 'Snack',
+      };
 
   @override
   void dispose() {
@@ -47,21 +98,58 @@ class _EditarDatosComidaScreenState extends State<EditarDatosComidaScreen> {
       };
 
   Future<void> _onGuardar() async {
-    // Cierra esta pantalla y muestra el modal de confirmación encima del shell.
-    await showComidaRegistradaModal(
-      context,
-      data: ComidaRegistrada(
-        nombre: _nombreCtrl.text,
-        tipoComida: _tipoLabel(_tipo),
-        calorias: _kcal,
-        proteinaG: _proteina,
-        carbosG: _carbos,
-        grasasG: _grasas,
-      ),
-    );
-    if (mounted) {
-      // Si el usuario cierra el sheet sin elegir una CTA, volvemos a Nutrición.
-      if (context.canPop()) context.pop();
+    if (_saving) return;
+    final nombre = _nombreCtrl.text.trim();
+    if (nombre.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Poné un nombre para la comida.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      // Registro real: comida ad-hoc con los macros que dejó el usuario.
+      await ref.read(logMealNotifierProvider.notifier).logCustomMeal(
+            clientDate: formatClientDate(DateTime.now()),
+            name: nombre,
+            mealName: _mealSlotName(_tipo),
+            calories: _kcal,
+            proteinG: _proteina,
+            carbsG: _carbos,
+            fatsG: _grasas,
+          );
+      if (!mounted) return;
+      setState(() => _saving = false);
+
+      // Cierra esta pantalla y muestra el modal de confirmación encima del shell.
+      await showComidaRegistradaModal(
+        context,
+        data: ComidaRegistrada(
+          nombre: nombre,
+          tipoComida: _tipoLabel(_tipo),
+          calorias: _kcal,
+          proteinaG: _proteina,
+          carbosG: _carbos,
+          grasasG: _grasas,
+        ),
+      );
+      if (mounted) {
+        // Si el usuario cierra el sheet sin elegir una CTA, volvemos a Nutrición.
+        if (context.canPop()) context.pop();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No pude registrar la comida. $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
@@ -81,9 +169,9 @@ class _EditarDatosComidaScreenState extends State<EditarDatosComidaScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-                      child: _SummaryCard(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                      child: _SummaryCard(originName: _originName),
                     ),
                     _FieldSection(
                       label: 'Nombre de la comida',
@@ -217,9 +305,13 @@ class _EditarDatosComidaScreenState extends State<EditarDatosComidaScreen> {
               child: Column(
                 children: [
                   AppButton(
-                    label: 'Guardar y registrar',
-                    leading: const Icon(LucideIcons.check, size: 18, color: Colors.white),
-                    onPressed: _onGuardar,
+                    label: _saving ? 'Registrando…' : 'Guardar y registrar',
+                    loading: _saving,
+                    leading: _saving
+                        ? null
+                        : const Icon(LucideIcons.check,
+                            size: 18, color: Colors.white),
+                    onPressed: _saving ? null : _onGuardar,
                   ),
                   const SizedBox(height: 4),
                   AppButton(
@@ -376,10 +468,13 @@ class _Header extends StatelessWidget {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard();
+  /// Nombre detectado por la foto. Vacío en carga manual.
+  final String originName;
+  const _SummaryCard({required this.originName});
 
   @override
   Widget build(BuildContext context) {
+    final hasOrigin = originName.trim().isNotEmpty;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -403,15 +498,17 @@ class _SummaryCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('RESULTADO ACTUAL',
+                Text(hasOrigin ? 'RESULTADO DETECTADO' : 'CARGA MANUAL',
                     style: ArenaText.eyebrow(color: ArenaTokens.textFaint)
                         .copyWith(fontSize: 9, letterSpacing: 1.2)),
                 const SizedBox(height: 2),
-                Text('Pollo con arroz y vegetales',
+                Text(hasOrigin ? originName : 'Nueva comida',
                     style: ArenaText.cardTitle(size: 14)),
                 const SizedBox(height: 2),
                 Text(
-                  'Podés corregir lo que no coincida.',
+                  hasOrigin
+                      ? 'Podés corregir lo que no coincida.'
+                      : 'Completá los datos de tu comida.',
                   style: ArenaText.subtitle().copyWith(fontSize: 11, height: 1.3),
                 ),
               ],

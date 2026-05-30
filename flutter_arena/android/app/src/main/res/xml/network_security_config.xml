@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Política de tráfico de red.
+
+  Por defecto la app SOLO permite HTTPS (producción: el Edge Function de
+  Supabase). Esto mantiene seguro el tráfico real de usuarios.
+
+  Excepción de DESARROLLO: se permite HTTP (cleartext) únicamente hacia el
+  backend GraphQL que corre en TU computadora (Deno + LM Studio) y se alcanza
+  por la IP del equipo en la red WiFi. Así la app del teléfono puede usar la
+  IA local sin exponer todo el tráfico a cleartext.
+
+  ⚠️ Si tu computadora cambia de IP (otra red / DHCP), actualizá la IP de abajo
+     y volvé a compilar. Para evitarlo, reservá una IP fija en tu router.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+
+    <domain-config cleartextTrafficPermitted="true">
+        <!-- IP de la computadora en la WiFi (backend local Deno :8000). -->
+        <domain includeSubdomains="true">10.127.71.119</domain>
+        <!-- Emulador de Android → host de la máquina. -->
+        <domain includeSubdomains="true">10.0.2.2</domain>
+        <!-- Loopback (simulador iOS / pruebas en la misma máquina). -->
+        <domain includeSubdomains="true">127.0.0.1</domain>
+        <domain includeSubdomains="true">localhost</domain>
+    </domain-config>
+</network-security-config>

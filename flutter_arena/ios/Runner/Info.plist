@@ -78,5 +78,18 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Analisis de comida por foto (image_picker). -->
+	<key>NSCameraUsageDescription</key>
+	<string>Arena usa la camara para analizar la comida de tus fotos y estimar sus calorias y macros.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Arena accede a tus fotos para analizar la comida y estimar sus calorias y macros.</string>
+	<!-- Permite HTTP hacia el backend de IA local en la misma WiFi. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Arena se conecta al backend de IA que corre en tu computadora dentro de la misma red WiFi.</string>
 </dict>
 </plist>

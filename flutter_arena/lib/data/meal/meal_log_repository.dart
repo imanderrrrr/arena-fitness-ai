@@ -55,6 +55,30 @@ final String _kMutationLogMeal = '''
   }
 ''';
 
+final String _kMutationLogCustomMeal = '''
+  mutation LogCustomMeal(
+    \$clientDate: String!
+    \$name: String!
+    \$mealName: String
+    \$calories: Int!
+    \$proteinG: Int!
+    \$carbsG: Int!
+    \$fatsG: Int!
+  ) {
+    logCustomMeal(
+      clientDate: \$clientDate
+      name: \$name
+      mealName: \$mealName
+      calories: \$calories
+      proteinG: \$proteinG
+      carbsG: \$carbsG
+      fatsG: \$fatsG
+    ) {
+      $_kMealLogFields
+    }
+  }
+''';
+
 const String _kMutationRemoveMealLog = r'''
   mutation RemoveMealLog($id: ID!) {
     removeMealLog(id: $id)
@@ -114,6 +138,34 @@ class MealLogRepository {
         'mealName': mealName,
       },
       operation: 'logMeal',
+    );
+    return MealLog.fromMap(data);
+  }
+
+  /// Registra una comida ad-hoc (foto analizada, edición manual o carga
+  /// libre): sin receta del catálogo. Los macros los provee el cliente, ya
+  /// revisados por el usuario. Devuelve el log creado.
+  Future<MealLog> logCustomMeal({
+    required String clientDate,
+    required String name,
+    String? mealName,
+    required int calories,
+    required int proteinG,
+    required int carbsG,
+    required int fatsG,
+  }) async {
+    final data = await _post(
+      query: _kMutationLogCustomMeal,
+      variables: {
+        'clientDate': clientDate,
+        'name': name,
+        'mealName': mealName,
+        'calories': calories,
+        'proteinG': proteinG,
+        'carbsG': carbsG,
+        'fatsG': fatsG,
+      },
+      operation: 'logCustomMeal',
     );
     return MealLog.fromMap(data);
   }

@@ -34,6 +34,7 @@ import '../screens/nutrition/agregar_manualmente_screen.dart';
 import '../screens/nutrition/buscar_alimento_screen.dart';
 import '../screens/nutrition/editar_datos_comida_screen.dart';
 import '../screens/nutrition/meal_detail_screen.dart';
+import '../screens/nutrition/meal_flow_args.dart';
 import '../screens/nutrition/recetas_guardadas_screen.dart';
 import '../screens/nutrition/registrar_comida_screen.dart';
 import '../screens/nutrition/revision_comida_screen.dart';
@@ -200,8 +201,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       // ─── Nutrition ──────────────────────────────────
       GoRoute(path: '/nutrition/registrar', builder: (_, __) => const PageEnter(child: RegistrarComidaScreen())),
-      GoRoute(path: '/nutrition/revision', builder: (_, __) => const PageEnter(child: RevisionComidaScreen())),
-      GoRoute(path: '/nutrition/editar-datos', builder: (_, __) => const PageEnter(child: EditarDatosComidaScreen())),
+      GoRoute(
+        path: '/nutrition/revision',
+        builder: (_, state) => PageEnter(
+          child: RevisionComidaScreen(
+            args: state.extra as RevisionComidaArgs?,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/nutrition/editar-datos',
+        builder: (_, state) => PageEnter(
+          child: EditarDatosComidaScreen(
+            args: state.extra as EditarComidaArgs?,
+          ),
+        ),
+      ),
       GoRoute(path: '/nutrition/buscar', builder: (_, __) => const PageEnter(child: BuscarAlimentoScreen())),
       GoRoute(path: '/nutrition/agregar', builder: (_, __) => const PageEnter(child: AgregarManualmenteScreen())),
       GoRoute(

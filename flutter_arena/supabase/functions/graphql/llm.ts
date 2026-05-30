@@ -12,6 +12,18 @@
 // schemas viven en los resolvers — acá solo elegimos el provider y
 // devolvemos el JSON parseado.
 
+/**
+ * Imagen adjunta a un prompt multimodal (ej: análisis de comida por foto).
+ * Requiere un modelo con visión: Gemini 2.5 Flash lo soporta nativamente; en
+ * un endpoint OpenAI-compatible hay que cargar un modelo VL (ej Qwen2.5-VL).
+ */
+export interface LLMImage {
+  /** MIME type (ej: 'image/jpeg', 'image/png', 'image/webp'). */
+  mimeType: string;
+  /** Datos de la imagen en base64 SIN el prefijo `data:`. */
+  base64: string;
+}
+
 export interface LLMCallOptions {
   /** Prompt completo (system + user mezclados; el wrapper se encarga). */
   prompt: string;
@@ -21,6 +33,11 @@ export interface LLMCallOptions {
    * lo envolvemos en {type:"json_schema", json_schema:{...}}.
    */
   schema: Record<string, unknown>;
+  /**
+   * Imágenes adjuntas para prompts multimodales. Opcional — si está vacío
+   * o ausente la llamada es texto puro (comportamiento histórico).
+   */
+  images?: LLMImage[];
   /** Default 0.5. */
   temperature?: number;
   /** Nombre lógico para logs/debug, no se envía al modelo. */
@@ -56,9 +73,22 @@ async function callOpenAICompatible(
 
   const url = `${baseUrl.replace(/\/$/, "")}/chat/completions`;
 
+  // Content multimodal: si hay imágenes, el mensaje pasa de string a array de
+  // parts (formato OpenAI vision). Si no, queda como string plano (histórico).
+  const images = opts.images ?? [];
+  const userContent = images.length > 0
+    ? [
+      { type: "text", text: opts.prompt },
+      ...images.map((img) => ({
+        type: "image_url",
+        image_url: { url: `data:${img.mimeType};base64,${img.base64}` },
+      })),
+    ]
+    : opts.prompt;
+
   const body = {
     model,
-    messages: [{ role: "user", content: opts.prompt }],
+    messages: [{ role: "user", content: userContent }],
     temperature: opts.temperature ?? 0.5,
     response_format: {
       type: "json_schema",
@@ -124,11 +154,20 @@ async function callGemini(opts: LLMCallOptions): Promise<LLMResult> {
   const url =
     `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
 
+  // Parts multimodales: el texto primero, luego cada imagen como inline_data.
+  // Gemini 2.5 Flash acepta inline_data hasta ~20 MB por request.
+  const parts: Array<Record<string, unknown>> = [{ text: opts.prompt }];
+  for (const img of opts.images ?? []) {
+    parts.push({
+      inline_data: { mime_type: img.mimeType, data: img.base64 },
+    });
+  }
+
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      contents: [{ parts: [{ text: opts.prompt }] }],
+      contents: [{ parts }],
       generationConfig: {
         responseMimeType: "application/json",
         responseSchema: opts.schema,

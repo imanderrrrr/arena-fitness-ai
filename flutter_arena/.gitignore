@@ -1,3 +1,7 @@
+# Capturas crudas de la sesión de documentación (material de trabajo, no versionado).
+# El set curado vive en docs/capturas/*.png
+docs/capturas/auto/
+
 # Miscellaneous
 *.class
 *.log
