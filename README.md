@@ -4,6 +4,56 @@ App de fitness donde un coach de IA arma planes semanales personalizados, ajusta
 ejercicios según lesiones reportadas por chat, y aprende de las sesiones que el
 usuario completa.
 
+## Capturas
+
+**Onboarding e inicio**
+
+<p>
+  <img src="flutter_arena/docs/capturas/01-bienvenida.png" width="220" alt="Bienvenida">
+  <img src="flutter_arena/docs/capturas/02-onboarding-intro.png" width="220" alt="Onboarding">
+  <img src="flutter_arena/docs/capturas/03-inicio.png" width="220" alt="Inicio">
+</p>
+
+**Entrenamiento**
+
+<p>
+  <img src="flutter_arena/docs/capturas/10-rutina.png" width="220" alt="Rutina del día">
+  <img src="flutter_arena/docs/capturas/11-ejercicio-activo.png" width="220" alt="Ejercicio activo">
+  <img src="flutter_arena/docs/capturas/12-descanso.png" width="220" alt="Descanso">
+</p>
+
+<p>
+  <img src="flutter_arena/docs/capturas/13-ver-cambiar-ejercicios.png" width="220" alt="Ver y cambiar ejercicios">
+  <img src="flutter_arena/docs/capturas/14-tecnica.png" width="220" alt="Técnica del ejercicio">
+</p>
+
+**Nutrición — análisis de comida por foto (LLM)**
+
+<p>
+  <img src="flutter_arena/docs/capturas/20-nutricion-sugerencias.png" width="220" alt="Sugerencias de nutrición">
+  <img src="flutter_arena/docs/capturas/21-nutricion-terminar-dia.png" width="220" alt="Cierre del día">
+</p>
+
+<p>
+  <img src="flutter_arena/docs/capturas/22-registrar-comida.png" width="220" alt="Registrar comida">
+  <img src="flutter_arena/docs/capturas/23-registrar-galeria.png" width="220" alt="Registrar desde galería">
+  <img src="flutter_arena/docs/capturas/24-analizando.png" width="220" alt="Analizando con IA">
+</p>
+
+<p>
+  <img src="flutter_arena/docs/capturas/25-revision.png" width="220" alt="Revisión del análisis">
+  <img src="flutter_arena/docs/capturas/26-comida-registrada.png" width="220" alt="Comida registrada">
+</p>
+
+**Coach IA · Liga · Perfil**
+
+<p>
+  <img src="flutter_arena/docs/capturas/30-coach-chat.png" width="220" alt="Chat con el coach IA">
+  <img src="flutter_arena/docs/capturas/40-liga.png" width="220" alt="Liga">
+  <img src="flutter_arena/docs/capturas/41-invitar-liga.png" width="220" alt="Invitar a la liga">
+  <img src="flutter_arena/docs/capturas/50-perfil.png" width="220" alt="Perfil">
+</p>
+
 ## Stack
 
 | Capa | Tecnología |
